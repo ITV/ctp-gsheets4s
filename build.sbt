@@ -63,7 +63,14 @@ gitVersioningSnapshotLowerBound in ThisBuild := "0.4.0"
 
 resolvers += "Artifactory Realm" at "https://itvrepos.jfrog.io/itvrepos/fp-scala-libs/"
 
-credentials += Credentials(Path.userHome / ".ivy2" / "fp-scala-libs.credentials")
+credentials ++= {
+  (sys.env.get("ARTIFACTORY_USERNAME"), sys.env.get("ARTIFACTORY_PASSWORD")) match {
+    case (Some(user), Some(pass)) =>
+      Seq(Credentials("Artifactory Realm", "itvrepos.jfrog.io", user, pass))
+    case _ =>
+      Seq(Credentials(Path.userHome / ".ivy2" / "fp-scala-libs.credentials"))
+  }
+}
 
 publishArtifact := true
 publishArtifact in Test := false
