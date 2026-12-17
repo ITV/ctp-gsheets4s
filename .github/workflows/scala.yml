@@ -1,26 +1,51 @@
 name: Scala CI
-
 on:
   push:
-    branches: [ "master" ]
+    branches:
+      - master
   pull_request:
-    branches: [ "master" ]
-
-permissions:
-  contents: read
+    branches:
+      - master
 
 jobs:
   build:
-
+    timeout-minutes: 60
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
+      ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
 
     steps:
-    - uses: actions/checkout@v3
-    - name: Set up JDK 8
-      uses: actions/setup-java@v3
-      with:
-        java-version: '8'
-        distribution: 'temurin'
-        cache: 'sbt'
-    - name: Run tests
-      run: sbt test
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: sbt
+
+      - uses: sbt/setup-sbt@v1
+
+      - name: Run tests
+        run: sbt test
+
+      - name: New version
+        if: github.event_name == 'push'
+        run: sbt "writeVersion target/version.txt" -Drelease=minor
+
+      - name: Tag new version
+        if: github.event_name == 'push'
+        run: git tag "v$(cat target/version.txt)"
+
+      - name: Publish new version
+        if: github.event_name == 'push'
+        run: sbt "+ publish"
+
+      - name: Push new version tag
+        if: github.event_name == 'push'
+        run: git push origin "v$(cat target/version.txt)"
